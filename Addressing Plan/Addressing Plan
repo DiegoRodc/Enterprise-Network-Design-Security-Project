@@ -1,34 +1,39 @@
 # Addressing Plan
- 
+
 ## Notes
- 
+
 - `172.16.0.0/16` was selected to provide a more enterprise-professional structure for the buildings.
 - `/24` subnets were used for VLANs to simplify the work and future expansion.
 - Point-to-point links use `/30` for efficient address use.
 **Addressing conventions**
- 
-- All user VLANs → `172.16.X.0/24`
-- Guest WiFi → one large `/24` (VLAN 190) shared between buildings
-- Inter-building links → `172.16.254.X/30`
-- HSRP scheme → virtual gateway `.1`, primary router `.2`, secondary `.3`
-- Isolated Lab VLAN → no default gateway assigned / no route to Internet
-Each VLAN uses HSRP with a virtual default gateway ending in `.1`. Gateway1 uses `.2` and Gateway2 uses `.3`, allowing failover and redundancy for all devices.
- 
-Different VLANs were used based on the department. The Operations Lab VLAN is completely isolated. The Guest WiFi VLAN is separated from all internal VLANs.
- 
+
+- All user VLANs → `172.16.X.0/24`, where X matches the VLAN ID in the Office
+- Inter-building fiber links → `172.16.254.X/30` (routed, not trunked)
+- Shared VLANs (Management, Internal Wi-Fi, Services, Guest) use the same VLAN ID and Wi-Fi name in both buildings, but each building gets its own subnet: Office `172.16.X.0/24`, Lab `172.16.(X+1).0/24`
+- VRRP scheme → virtual gateway `.1`, gateway 1 (master) `.2`, gateway 2 (backup) `.3`
+- Isolated Ops Lab VLAN → no default gateway assigned / no route to anything
+Each routed VLAN uses VRRP (an open standard, supported by the Cisco ISR 4321 routers in the Bill of Materials) with a virtual default gateway ending in `.1`. Gateway 1 uses `.2` and Gateway 2 uses `.3`, so if Gateway 1 fails, Gateway 2 takes over the `.1` address and devices keep working without any change.
+
+The buildings are connected by routed fiber links instead of stretching VLANs between them. This keeps each building's broadcast domain and spanning tree separate, so a problem in one building can't spread to the other. That is why shared VLANs get a separate subnet in each building.
+
+Different VLANs were used based on the department. The Operations Lab is completely isolated on its own switch. The Guest Wi-Fi VLAN is separated from all internal VLANs.
+
 **Access rules**
- 
-- Guest WiFi VLAN (190) → Internet only
-- Operations Lab VLAN (200) → no route to Internet, no route to office networks
-- Internal WiFi VLAN (100) → same access as wired internal networks
-- Firewalls/ACLs → define separation between office and pharmacy departments
+
+- Guest Wi-Fi VLAN (190) → Internet only (deny all private and HQ addresses)
+- Operations Lab VLAN (200) → no route to the Internet, the office networks or HQ; physically separate switch with no uplink
+- Management VLAN (90) → reachable only from the IT VLAN (30), over SSH and HTTPS
+- Services VLAN (150) → reachable from internal VLANs (file shares on SMB 3); not from Guest or Ops Lab
+- Internal Wi-Fi VLAN (100) → same access as wired internal networks
+- User VLANs → Internet, HQ (over IPsec VPN) and Services; user PCs can't open connections to other departments' PCs (IT can, for support)
+- Gateway ACLs and the edge firewalls → define separation between office and pharmacy departments
 Each `/24` subnet supports up to 254 hosts, allowing for the required 50% growth in staff, devices, and lab equipment without re-addressing.
- 
+
 ## Office
- 
+
 | VLAN | Name | Who Is In It | Subnet |
 |------|------|--------------|--------|
-| 10 | OFFICE-MGM | Manager, Assistant, Secretaries | 172.16.10.0/24 |
+| 10 | OFFICE-ADMIN | Manager, Assistant, Secretaries | 172.16.10.0/24 |
 | 20 | OFFICE-MKTG | Marketing | 172.16.20.0/24 |
 | 30 | OFFICE-IT | IT Staff | 172.16.30.0/24 |
 | 40 | OFFICE-HR-ACCT | HR, Accounting | 172.16.40.0/24 |
@@ -36,27 +41,29 @@ Each `/24` subnet supports up to 254 hosts, allowing for the required 50% growth
 | 60 | OFFICE-DOCTOR | Doctor | 172.16.60.0/24 |
 | 70 | OFFICE-CLASS | Classroom | 172.16.70.0/24 |
 | 80 | OFFICE-CONF | Conference Room | 172.16.80.0/24 |
- 
-## Wireless (Shared)
- 
-| VLAN | Name | Use | Subnet |
-|------|------|-----|--------|
-| 100 | INTERNAL-WIFI | Internal Employees | 172.16.100.0/24 |
-| 190 | GUEST-WIFI | Guests (Classroom) | 172.16.190.0/24 |
- 
+
 ## Pharmacy
- 
+
 | VLAN | Name | Who Is In It | Subnet |
 |------|------|--------------|--------|
 | 110 | PHARM-ADMIN | Director, Pharmacist, Technician | 172.16.110.0/24 |
-| 120 | PHARM-INTERNAL | Control and Analytical Lab | 172.16.120.0/24 |
-| 200 | PHARM-OPLAB-ISOLATED | Operations Lab | 172.16.200.0/24 |
- 
+| 120 | PHARM-INTERNAL | Internal drops in the Control Room, Analytical Lab and Conference Room | 172.16.120.0/24 |
+| 200 | PHARM-OPLAB-ISOLATED | Operations Lab (plus the Ops Lab drops in the Control Room and Analytical Lab) | 172.16.200.0/24 |
+
+## Shared VLANs (both buildings)
+
+| VLAN | Name | Use | Office Subnet | Lab Subnet |
+|------|------|-----|---------------|------------|
+| 90 | NET-MGMT | Switches, APs, gateways, firewalls, UPS | 172.16.90.0/24 | 172.16.91.0/24 |
+| 100 | INTERNAL-WIFI | Internal Employees (WPA3-Enterprise) | 172.16.100.0/24 | 172.16.101.0/24 |
+| 150 | SERVICES | NAS, Wi-Fi controller, log forwarder | 172.16.150.0/24 | 172.16.151.0/24 |
+| 190 | GUEST-WIFI | Guests (Classroom, Conference Room) | 172.16.190.0/24 | 172.16.191.0/24 |
+
 ## Point-to-Point Links
- 
-Point-to-point links for the VPN tunnels (redundant links).
- 
+
+Two redundant single-mode fiber links between the buildings. IPsec VPN tunnels are used only for HQ, the regional offices and the cloud (see the Security Document).
+
 | Link | Subnet | Side A IP | Side B IP |
 |------|--------|-----------|-----------|
-| OfficeGW1 ↔ PharmGW1 (VPN 1) | 172.16.254.0/30 | 172.16.254.1 (Office) | 172.16.254.2 (Pharm) |
-| OfficeGW2 ↔ PharmGW2 (VPN 2) | 172.16.254.4/30 | 172.16.254.5 (Office) | 172.16.254.6 (Pharm) |
+| OfficeGW1 ↔ PharmGW1 (Fiber 1) | 172.16.254.0/30 | 172.16.254.1 (Office) | 172.16.254.2 (Pharm) |
+| OfficeGW2 ↔ PharmGW2 (Fiber 2) | 172.16.254.4/30 | 172.16.254.5 (Office) | 172.16.254.6 (Pharm) |

@@ -1,67 +1,78 @@
 # Campus Network Design: Presentation Reference
-  
+
 ## Overview
- 
-We'll deploy a small campus network with a main network room in the Office building, a secondary network room in the Lab building, and a fiber backbone between them.
- 
-A business firewall at the Office connects to the Internet and provides a VPN to HQ. Managed switches and Wi-Fi access points in both buildings provide connectivity, and VLANs separate corporate users, lab equipment, guests, and management.
- 
+
+We'll deploy a small campus network with a main network room in the Office building, a secondary network room in the Lab building, and two single-mode fiber links between them.
+
+A business firewall at the Office connects to the Internet and provides a VPN to HQ, with a second firewall and Internet provider in the Lab as a backup. Managed switches and Wi-Fi access points in both buildings provide connectivity, and VLANs separate corporate users, lab equipment, guests, services, and management.
+
 ## The Basic Idea
- 
+
 ### 1. Pick one building to be the "main hub."
- 
+
 - The Office building will be the main network hub because most people work there.
-- This is where the firewall, main switches, and Internet connection will live.
+- This is where the main firewall, the main switches, the primary NAS, and the primary Internet connection (ISP A) will live.
 ### 2. Connect the two buildings with fiber.
- 
-- We run a single-mode fiber cable from the Office building to the Lab building.
-- This lets both buildings share the same network securely.
+
+- We run single-mode fiber from the Office building to the Lab building (about a quarter mile, so copper Ethernet's 100 m limit rules it out).
+- Two separate fiber links (one per gateway pair) mean a single failed link or optic doesn't cut the buildings apart.
+- The links are routed (`/30` subnets), so each building keeps its own VLANs and a problem in one building can't spread to the other.
 ### 3. Put networking equipment in each building.
- 
-- **Office:** firewall + main switches + Wi-Fi.
-- **Lab:** one main switch + Wi-Fi for the classroom.
+
+- **Office:** edge firewall (Netgate 8300) + 2 gateway routers + access switches + 4 Wi-Fi APs + primary NAS.
+- **Lab:** backup firewall (Netgate 6100) on a second ISP + 2 gateway routers + an internal switch + 2 Wi-Fi APs + replica NAS.
+- **Ops Lab:** its own switch with no uplink to anything (air gap).
 - All wall ports (Ethernet jacks) plug into these switches.
 ### 4. Separate the network into different groups (VLANs).
- 
-We split the network into 4 sections:
- 
+
+We split the network into 6 kinds of VLANs:
+
 | VLAN | Purpose |
 |------|---------|
-| Corporate | Normal staff computers |
-| Operations Lab | Lab equipment that must be isolated |
-| Guest | Visitors on Wi-Fi |
-| Management | Switches, APs, firewall (IT only) |
- 
+| Corporate (10–80, 110, 120, 100) | Normal staff computers, one VLAN per department, plus employee Wi-Fi |
+| Operations Lab (200) | Lab equipment that must be isolated |
+| Guest (190) | Visitors on Wi-Fi |
+| Services (150) | NAS, Wi-Fi controller, log forwarder |
+| Management (90) | Switches, APs, routers, firewalls, UPS (IT only) |
+| IT (30) | IT staff, the only users allowed to manage devices |
+
 This keeps everything organized and secure.
- 
+
 ### 5. Decide how each group can talk.
- 
+
 | VLAN | Access |
 |------|--------|
-| Corporate | Can reach Internet + HQ |
-| Operations Lab | No Internet (totally isolated) |
+| Corporate | Internet + HQ + Services; not other departments' PCs |
+| Operations Lab | Nothing: no Internet, no internal network (separate switch) |
 | Guest | Internet only, nothing else |
-| Management | IT staff only |
- 
+| Services | Reached by Corporate VLANs only |
+| Management | Reached by IT only |
+
 ### 6. Add wireless networks.
- 
-- Both buildings have Wi-Fi.
-- Two Wi-Fi names:
-  - **"Corporate Wi-Fi"** → Corporate VLAN
-  - **"Guest Wi-Fi"** → Guest VLAN
+
+- Both buildings have Wi-Fi: 4 APs in the Office, 2 in the Lab.
+- Two Wi-Fi names, the same in both buildings:
+  - **"Corporate Wi-Fi"** → Corporate VLAN 100 (WPA3-Enterprise, each employee signs in with their own account)
+  - **"Guest Wi-Fi"** → Guest VLAN 190 (WPA3, client isolation)
 ### 7. Assign IP address ranges.
- 
-- Each VLAN gets its own subnet (e.g., `10.10.10.0/24`, `10.10.20.0/24`, etc.).
-- This makes addressing clean and easy.
-### 8. List equipment we need.
- 
-- Firewall
-- Core switch
-- Access switches
-- Lab switch
-- Fiber uplinks
+
+- Each VLAN gets its own subnet (e.g., `172.16.10.0/24`, `172.16.20.0/24`, etc.).
+- See the Addressing Plan for the full table.
+### 8. Build in redundancy.
+
+- Two Internet providers (one per building) and two firewalls.
+- Two gateway routers per building using VRRP, so one can fail without anyone noticing.
+- Two fiber links between the buildings.
+- A UPS in each network room.
+### 9. List equipment we need.
+
+- Edge firewalls
+- Gateway routers
+- Access switches (plus a separate Ops Lab switch)
+- Fiber and fiber optics
 - Wi-Fi access points
+- NAS storage with drives
 - Patch panels, racks, UPS, etc.
 ---
- 
+
 That's the starting point.

@@ -1,4 +1,14 @@
 # Enterprise-Network-Design-Security-Project
+
+**[Explore the interactive network diagram →](https://diego-orozco.com/network/)** Trace any flow through the access policy, see why it's allowed or blocked, and simulate failures to watch VRRP and dual-ISP failover.
+
+## Project Files
+
+- [Overview](Overview/Overview): the design at a glance
+- [Addressing Plan](Addressing%20Plan/Addressing%20Plan): VLANs, subnets and access rules
+- [Security Document](Security%20Document/Security%20Document): access policy, protocols and controls
+- [Bill of Materials](Bill%20of%20Materials/Bill%20of%20Materials.csv): parts, quantities and labor ($62,776 one-time, $2,500/month)
+- [Topology Images](Topology%20Images): floor plans with Wi-Fi coverage and network drops
  
 ## Objective
  
